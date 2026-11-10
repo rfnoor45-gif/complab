@@ -1,0 +1,75 @@
+name: Build CompLab APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android project
+        working-directory: mobile
+        run: |
+          flutter create --platforms=android --org com.complab .
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          if p.exists():
+              s = p.read_text()
+              s = s.replace('applicationId = "com.complab.computer_learning_platform"', 'applicationId = "com.complab.education"')
+              s = s.replace('namespace = "com.complab.computer_learning_platform"', 'namespace = "com.complab.education"')
+              p.write_text(s)
+          else:
+              p = Path("android/app/build.gradle")
+              s = p.read_text()
+              s = s.replace('applicationId "com.complab.computer_learning_platform"', 'applicationId "com.complab.education"')
+              s = s.replace('namespace "com.complab.computer_learning_platform"', 'namespace "com.complab.education"')
+              p.write_text(s)
+          PY
+
+      - name: Configure Supabase
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > .env
+          test -s .env
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build APK
+        working-directory: mobile
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CompLab-Android-APK
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
