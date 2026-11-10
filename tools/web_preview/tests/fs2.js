@@ -1,0 +1,35 @@
+/* v15 item 4: full screen = model + ONE row of small icon buttons (no text); every icon opens its function; the assistant can be shown/hidden */
+const {open}=require('./tlib');let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const {b,p,logs,swipe}=await open('hdd_lab');await p.waitForTimeout(1500);
+ await p.click('#l3d-fs');await p.waitForTimeout(700);
+ const dock=await p.evaluate(()=>{const d=document.querySelector('#l3d-fsdock');const bs=[...d.querySelectorAll('button')].filter(x=>x.offsetParent);return {n:bs.length,text:d.innerText.replace(/\s+/g,''),sizes:bs.map(x=>Math.round(x.getBoundingClientRect().width)),labels:bs.map(x=>x.getAttribute('aria-label')),h:Math.round(d.getBoundingClientRect().height)}});
+ ok(dock.n===4,'the dock has 4 icon buttons: '+dock.labels.join(' | '));
+ ok(dock.text==='','no text or long description in the dock ('+JSON.stringify(dock.text)+')');
+ ok(dock.sizes.every(w=>w>=44&&w<=50),'buttons are small but touch-sized (44–50 px): '+dock.sizes.join(','));
+ ok(dock.h<=66,'the dock is one short row ('+dock.h+' px)');
+ const stage=()=>p.evaluate(()=>Math.round(document.querySelector('#l3d-stage').getBoundingClientRect().height));
+ const st0=await stage();ok(st0>=800*0.85,'the model area uses the screen ('+st0+' of 800 px)');
+ ok(await p.evaluate(()=>[...document.querySelectorAll('.l3d-tools .l3d-ib span')].every(s=>getComputedStyle(s).display==='none')),'the teardown/return tools are icon-only too');
+ ok(await p.$eval('#l3d-fs-def',e=>e.disabled),'definition needs a part: disabled before one is selected');
+ await p.evaluate(()=>live.select('hdd_platters'));await p.waitForTimeout(400);
+ ok(/أقراص/.test(await p.textContent('#l3d-tag')),'the selected part\'s name shows at the top');
+ await p.click('#l3d-fs-def');await p.waitForTimeout(300);const inf=await p.evaluate(()=>{const e=document.querySelector('#l3d-info');return {v:!e.hidden&&e.offsetHeight>20,t:e.innerText.length}});
+ ok(inf.v&&inf.t>20,'ⓘ opens the definition ('+inf.t+' chars)');ok(await p.$eval('#l3d-fs-def',e=>e.getAttribute('aria-pressed')==='true'),'…and shows as pressed');
+ await p.click('#l3d-fs-def');await p.waitForTimeout(250);ok(await p.evaluate(()=>document.querySelector('#l3d-info').hidden),'pressing ⓘ again closes it');
+ await p.click('#l3d-fs-exp');await p.waitForTimeout(300);ok(await p.evaluate(()=>{const e=document.querySelector('#l3d-explain');return !e.hidden&&e.innerText.length>40}),'📖 opens the explanation');
+ await p.click('#l3d-fs-exp');await p.waitForTimeout(250);ok(await p.evaluate(()=>document.querySelector('#l3d-explain').hidden),'📖 again closes it');
+ await p.click('#l3d-fs-hide');await p.waitForTimeout(250);ok(await p.evaluate(()=>live.viewer.roots.hdd_platters.every(r=>!r.obj.visible))&&await p.$eval('#l3d-fs-hide',e=>e.getAttribute('aria-pressed')==='true'),'👁 hides the selected part');
+ await p.click('#l3d-fs-hide');await p.waitForTimeout(250);ok(await p.evaluate(()=>live.viewer.roots.hdd_platters.every(r=>r.obj.visible)),'👁 again shows it');
+ await p.click('#l3d-fs-ai');await p.waitForTimeout(400);ok(await p.evaluate(()=>!document.querySelector('#l3d-aipanel').hidden)&&/إخفاء المساعد/.test(await p.$eval('#l3d-fs-ai',e=>e.getAttribute('aria-label'))),'✦ shows the assistant (label becomes «إخفاء المساعد الذكي»)');
+ const st1=await stage();ok(st1>=120,'the model stays visible while the assistant is open ('+st1+' px)');
+ await p.click('#l3d-fs-ai');await p.waitForTimeout(300);ok(await p.evaluate(()=>document.querySelector('#l3d-aipanel').hidden),'✦ again hides the assistant');
+ ok((await stage())>=st0-4,'with everything closed the model gets the whole screen back');
+ /* rotate + zoom still work in full screen */
+ const a0=await p.evaluate(()=>live.viewer.sph.az);const r=await p.evaluate(()=>{const e=document.querySelector('#l3d-stage canvas').getBoundingClientRect();return {x:e.x+e.width/2,y:e.y+e.height/2}});
+ await swipe(r.x-90,r.y,r.x+90,r.y);ok(Math.abs((await p.evaluate(()=>live.viewer.sph.az))-a0)>0.3,'one-finger swipe rotates the model in full screen');
+ const r0=await p.evaluate(()=>live.viewer.sph.r);await p.mouse.move(r.x,r.y);await p.mouse.wheel(0,-400);await p.waitForTimeout(300);
+ const r1=await p.evaluate(()=>live.viewer.sph.r);
+ const cdp=await p.context().newCDPSession(p);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x-30,y:r.y,id:1},{x:r.x+30,y:r.y,id:2}]});for(let i=1;i<=10;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:r.x-30-i*8,y:r.y,id:1},{x:r.x+30+i*8,y:r.y,id:2}]});await p.waitForTimeout(16)}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(300);
+ const r2=await p.evaluate(()=>live.viewer.sph.r);ok(r1<r0-0.1&&r2<r1-0.1,'wheel AND pinch zoom work (wheel '+r0.toFixed(1)+'→'+r1.toFixed(1)+', pinch →'+r2.toFixed(1)+')');
+ await p.click('#l3d-fs');await p.waitForTimeout(400);ok(!(await p.evaluate(()=>live.isFullscreen())),'the shrink button leaves full screen');
+ console.log(logs.filter(l=>!/Failed to load resource/.test(l)).join('\n')||'no console errors');console.log(fails?'FAILED '+fails:'ALL PASS');await b.close();process.exit(fails?1:0)})();

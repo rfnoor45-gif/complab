@@ -1,0 +1,17 @@
+import fs from 'fs'; globalThis.window=undefined;
+eval(fs.readFileSync(new URL('../../mobile/assets/3d/sims.js', import.meta.url),'utf8'));
+const S=Learn3D.Sims; const t=(n,v)=>{console.log(v?'PASS':'FAIL',n); if(!v)process.exitCode=1};
+let r=S.aluOp('add',4,3); t('4+3=7 no flags',r.result===7&&r.zf===0&&r.sf===0&&r.cf===0&&r.newA===7);
+r=S.aluOp('add',200,100); t('200+100 wraps to 44, CF=1',r.result===44&&r.cf===1);
+r=S.aluOp('sub',3,5); t('3-5 = 254 (neg), CF borrow, SF=1',r.result===254&&r.cf===1&&r.sf===1);
+r=S.aluOp('sub',5,5); t('5-5 zero: ZF=1',r.result===0&&r.zf===1&&r.cf===0);
+r=S.aluOp('cmp',9,9); t('cmp does not write A, ZF=1',r.write===false&&r.newA===9&&r.zf===1);
+r=S.aluOp('cmp',2,7); t('cmp keeps A, CF=1',r.newA===2&&r.cf===1);
+t('or',S.aluOp('or',0b1100,0b1010).result===0b1110); t('and',S.aluOp('and',0b1100,0b1010).result===0b1000);
+t('not 0 -> 255',S.aluOp('not',0).result===255); t('inc 255 -> 0 ZF',S.aluOp('inc',255).zf===1); t('dec 0 -> 255',S.aluOp('dec',0).result===255);
+t('shl 129 -> 2',S.aluOp('shl',129).result===2); t('shr 5 -> 2',S.aluOp('shr',5).result===2); t('clr',S.aluOp('clr',77).zf===1);
+t('CF is n/a for logic ops',S.aluOp('and',1,1).cf===null);
+const c=S.cycleStates(); t('cycle: ends with A=7 PC=202 IR=ADD A,B MAR=201',c[6].a===7&&c[6].pc===202&&c[6].ir==='ADD A,B'&&c[6].mar===201);
+t('cycle: T3,T4 change nothing',JSON.stringify(c[3])===JSON.stringify(c[4])&&JSON.stringify(c[4])===JSON.stringify(c[5]));
+const b=S.build('alu',{op:'add',a:4,b:3}); t('alu sim has 4 steps and last shows A=7',b.steps.length===4&&b.steps[3].regs.A===7);
+const b2=S.build('alu',{op:'cmp',a:4,b:3}); t('cmp last step has no write flow',!b2.steps[3].flows.some(f=>f.to==='acc'));

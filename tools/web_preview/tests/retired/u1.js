@@ -1,0 +1,12 @@
+const {open}=require('./tlib');
+(async()=>{const {b,p,cdp}=await open('system_unit');
+ await p.evaluate(()=>document.querySelector('#l3d-stage').scrollIntoView({block:'start'}));await p.waitForTimeout(500);
+ const tap=async(sel)=>{const r=await p.evaluate(s=>{const e=document.querySelector(s).getBoundingClientRect();return {x:e.x+e.width/2,y:e.y+e.height/2}},sel);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[r]});await p.waitForTimeout(60);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(400)};
+ const st=()=>p.evaluate(()=>({free:document.querySelector('#l3d-free').getAttribute('aria-pressed'),td:document.querySelector('#l3d-td').getAttribute('aria-pressed'),info:document.querySelector('#l3d-info').getAttribute('aria-pressed'),az:+live.viewer.sph.az.toFixed(2),banner:!document.querySelector('#l3d-banner').hidden,assembled:live.teardown().assembled}));
+ console.log('start',JSON.stringify(await st()));
+ await p.evaluate(()=>{live.viewer.sph.az+=1.2;live.viewer.dirty=true});await p.waitForTimeout(200);console.log('rotated',JSON.stringify(await st()));
+ await tap('#l3d-reset');console.log('after reset tap',JSON.stringify(await st()));
+ await tap('#l3d-free');console.log('after free tap',JSON.stringify(await st()));
+ await tap('#l3d-info');console.log('after info tap',JSON.stringify(await st()));
+ await tap('#l3d-td');await p.waitForTimeout(1500);console.log('after td tap',JSON.stringify(await st()));
+ await b.close();})();

@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+const args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];
+(async () => {
+  const b = await chromium.launch({ args });
+  const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, locale:'ar' });
+  const p = await ctx.newPage(); const logs=[]; p.on('console', m => m.type()!=='warning'&&logs.push(m.type()+': '+m.text())); p.on('pageerror', e => logs.push('ERR '+e.stack));
+  await p.route(/fonts\.(googleapis|gstatic)\.com/, r=>r.abort());
+  await p.goto('http://localhost:8770/index.html'); await p.waitForTimeout(2500);
+  await p.screenshot({path:'a_landing.png'});
+  console.log('view',await p.evaluate(()=>cur.v), 'tabs visible', await p.evaluate(()=>getComputedStyle(document.querySelector('nav.tabs')).display));
+  await p.tap('.cta.big'); await p.waitForTimeout(600); console.log('view',await p.evaluate(()=>cur.v)); await p.screenshot({path:'a_stages.png'});
+  console.log('stage cards', await p.evaluate(()=>[...document.querySelectorAll('.stg-card b')].map(x=>x.textContent)));
+  await p.tap('.stg-card:nth-child(2)'); await p.waitForTimeout(800);
+  console.log('after select: view',await p.evaluate(()=>cur.v),'saved',await p.evaluate(()=>JSON.parse(localStorage.getItem('cyberlab_v2')).stage===prog.stage&&!!prog.stage));
+  console.log('books shown', await p.evaluate(()=>[...document.querySelectorAll('.bk .bk-i b')].map(x=>x.textContent)));
+  console.log('expected stage 2 books', await p.evaluate(()=>stageSubjects().map(s=>s.name+':'+gradeName(s.gradeId))));
+  await p.screenshot({path:'a_library.png',fullPage:true});
+  console.log(logs.slice(0,8).join('\n'));
+  await b.close();
+})();

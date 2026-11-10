@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#111"><canvas id=c width=1100 height=620></canvas>
+<script src="three.min.js"></script><script src="three-addons.min.js"></script>
+<script src="hw_core.js"></script><script src="hw_ram.js"></script><script src="hw_cpu.js"></script><script src="hw_hdd.js"></script><script src="hw_psu.js"></script><script src="hw_mb.js"></script><script src="hw_misc.js"></script><script src="hw_fan.js"></script><script src="hw_gpu.js"></script><script src="hw_ssd.js"></script><script src="hw_case.js"></script>
+<script>
+/* contact-sheet renderer used to judge model quality + GLB exporter. window.render(name,{az,el,explode}) / window.exportGLB(name) */
+const T=THREE, cv=document.getElementById('c');
+const rnd=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
+rnd.setPixelRatio(1); rnd.outputColorSpace=T.SRGBColorSpace; rnd.toneMapping=T.ACESFilmicToneMapping; rnd.toneMappingExposure=1.05;
+rnd.shadowMap.enabled=true; rnd.shadowMap.type=T.PCFSoftShadowMap;
+const pm=new T.PMREMGenerator(rnd); const env=pm.fromScene(new T.RoomEnvironment(),0.04).texture;
+window.render=function(name,o={}){
+  const sc=new T.Scene(); sc.background=new T.Color(o.bg||0x0b1220); sc.environment=env;
+  const obj=HW.builders[name](); sc.add(obj);
+  if(o.explode){obj.traverse(n=>{if(n.userData&&n.userData.explode&&n.userData.partId&&n.parent===obj&&(!o.parts||o.parts.includes(n.userData.partId))){const e=n.userData.explode;n.position.x+=e[0]*o.explode;n.position.y+=e[1]*o.explode;n.position.z+=e[2]*o.explode;}});}
+  if(o.hide)obj.children.forEach(n=>{if(o.hide.includes(n.userData.partId))n.visible=false;}); const b=HW.bounds(obj), r=b.radius*(o.zoom||0.8);
+  const cam=new T.PerspectiveCamera(36,cv.width/cv.height,0.1,500);
+  const az=(o.az??35)*Math.PI/180, el=(o.el??28)*Math.PI/180; const c=new T.Vector3(...b.center);
+  cam.position.set(c.x+Math.sin(az)*Math.cos(el)*r*1.5,c.y+Math.sin(el)*r*1.5,c.z+Math.cos(az)*Math.cos(el)*r*1.5); cam.lookAt(c);
+  const k=new T.DirectionalLight(0xffffff,2.2); k.position.set(r*1.5,r*3,r*1.2); k.castShadow=true; k.shadow.mapSize.set(2048,2048); const s=r*1.6; Object.assign(k.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:0.1,far:r*10}); k.shadow.bias=-0.0005; sc.add(k); const fl=new T.DirectionalLight(0xffffff,1.4); fl.position.copy(cam.position); sc.add(fl); sc.add(new T.HemisphereLight(0xcfe6ff,0x334455,0.9));
+  obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;}});
+  rnd.setSize(o.w||1100,o.h||620,false); rnd.render(sc,cam); return {tris:(()=>{let t=0;obj.traverse(n=>{if(n.isMesh)t+=(n.geometry.index?n.geometry.index.count:n.geometry.attributes.position.count)/3});return Math.round(t)})(),meshes:(()=>{let t=0;obj.traverse(n=>{if(n.isMesh)t++});return t})(),bounds:b};
+};
+window.exportGLB=function(name,maxTex){return new Promise((res,rej)=>{const obj=name==='system_shell'?HW.builders.system_unit(true):HW.builders[name](); window.__layout=obj.userData.layout||null; obj.traverse(n=>{if(n.isMesh){[].concat(n.material).forEach(m=>{if(m.map&&!m.transparent&&!m.alphaTest)m.map.userData.mimeType='image/jpeg';});}}); new T.GLTFExporter().parse(obj,(buf)=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));res({b64:btoa(s),layout:window.__layout,idx:{parts:obj.children.filter(c=>c.userData&&c.userData.partId).map(c=>({id:c.userData.partId,explode:c.userData.explode||[0,0,0],order:c.userData.order||0,ghost:!!c.userData.ghost})),bounds:HW.bounds(obj)}});},rej,{binary:true,maxTextureSize:maxTex||1024,includeCustomExtensions:true});});};
+</script>

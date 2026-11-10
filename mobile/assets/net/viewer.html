@@ -1,0 +1,47 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--surface:rgba(13,25,45,.82);--surface2:rgba(24,42,72,.85);--panel:#0e1b2e;--panel2:#0b1626;--bg2:#0a1424;--warn-soft:rgba(251,191,36,.12);--bad:#fb7185;--read:'Noto Naskh Arabic',system-ui,serif;--line:#1f3350;--fg:#e6f1ff;--accent:#22d3ee;--accent-fg:#001018;--accent-soft:rgba(34,211,238,.14);--muted:#8197b5;color-scheme:dark}
+body{margin:0;padding:12px 12px 40px;background:#050a14;background-image:radial-gradient(700px 400px at 90% -10%,rgba(34,211,238,.12),transparent 60%),linear-gradient(rgba(76,201,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(76,201,255,.045) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;color:var(--fg);font-family:system-ui,sans-serif;line-height:1.6}
+</style></head><body><div id="root"></div>
+<script src="../3d/chatui.js"></script><script src="netsim.js"></script><script src="netlab.js"></script><script src="nethub_logic.js"></script><script src="nethub.js"></script>
+<script>
+const st=document.createElement('style');st.textContent=Learn3D.css;document.head.appendChild(st);
+// Flutter answers an assistant question by calling tutorReply / tutorPartial; chat history goes through the Store bridge (same protocol as the 3D lab viewer)
+const pending = {};
+window.tutorPartial = function (rid, text) { const p = pending[rid]; if (p && p.onText) { try { p.onText(text); } catch (e) {} } };
+window.tutorReply = function (rid, text, err) { const p = pending[rid]; if (!p) return; delete pending[rid]; err ? p.rej(new Error(err)) : p.res(text); };
+function compactCtx(ctx) {
+  const sel = ctx.selected, fl = sel && sel.workingFlow;
+  return { domain: 'network', selected: sel ? { ar: sel.ar, en: sel.en, workingFlow: Array.isArray(fl) ? fl : (fl ? fl.steps : []), facts: (sel.verifiedFacts || []).map(f => f.text) } : null,
+    level: { title: ctx.level && ctx.level.title, path: ctx.level && ctx.level.path },
+    simulation: ctx.simulation && ctx.simulation.label ? { label: ctx.simulation.label, detail: ctx.simulation.detail, steps: ctx.simulation.steps, ok: ctx.simulation.ok, code: ctx.simulation.code } : null,
+    simulations: [], net: ctx.net, studentLevel: ctx.studentLevel };
+}
+const storePending = {};
+window.storeReply = function (rid, json, err) { const p = storePending[rid]; if (!p) return; delete storePending[rid]; err ? p.rej(new Error(err)) : p.res(json ? JSON.parse(json) : null); };
+function storeCall(op, args) { return new Promise((res, rej) => { if (!window.Store) return rej(new Error('no bridge')); const rid = String(Date.now()) + Math.random(); storePending[rid] = { res, rej }; window.Store.postMessage(JSON.stringify({ rid, op, args })); }); }
+function askTutor(ctx, question, api, hist, onText, extra) {
+  return new Promise((res, rej) => {
+    if (!window.Tutor) return rej(new Error('no bridge'));
+    const rid = String(Date.now()) + Math.random(); pending[rid] = { res, rej, onText };
+    const turns = []; (hist || []).filter(h => h && h.q && h.a).slice(-4).forEach(h => { turns.push({ role: 'user', content: h.q }); turns.push({ role: 'assistant', content: h.a }); });
+    const tt = (extra && extra.turns && extra.turns.length) ? extra.turns.slice(-8) : turns;
+    window.Tutor.postMessage(JSON.stringify({ rid, question, context: compactCtx(ctx), history: tt, conversation_id: extra && extra.convId || null }));
+  });
+}
+// Called by Flutter after the page loads: startNetLab(slug, withTutor)
+window.startNetLab = function (slug, withTutor) {
+  window.__netlab = NetLab.mount(document.getElementById('root'), { slug: slug, tutor: withTutor ? askTutor : undefined,
+    chat: { store: withTutor ? Learn3D.Chat.remoteStore(storeCall) : Learn3D.Chat.localStore('guest'), userKey: window.__uid || 'guest', studentName: function () { return window.__studentName || ''; } } });
+};
+// Topic lab: startNetHub(slug, withTutor); «open the full simulator» goes back to Flutter through the Nav channel.
+window.startNetHub = function (slug, withTutor, home) {
+  home = home || slug;
+  var old = document.getElementById('root'), root = old.cloneNode(false); old.replaceWith(root); /* a fresh node: the previous stage's listeners go with the old one */
+  if (window.__nethub && window.__nethub.dispose) { try { window.__nethub.dispose(); } catch (e) {} }
+  window.__nethub = NetHub.mount(root, { slug: slug, home: home, onStage: function (k) { window.startNetHub(k, withTutor, home); }, tutor: withTutor ? askTutor : undefined,
+    openSim: function (s) { if (window.Nav) window.Nav.postMessage(String(s)); },
+    chat: { store: withTutor ? Learn3D.Chat.remoteStore(storeCall) : Learn3D.Chat.localStore('guest'), userKey: window.__uid || 'guest', studentName: function () { return window.__studentName || ''; } } });
+};
+</script></body></html>

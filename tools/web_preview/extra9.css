@@ -1,0 +1,10 @@
+/* v18 — account sheet + signed-out card (assistant server) */
+.rmsheet h3{margin:4px 0 4px;font-size:18px}
+.rmsheet .pg{margin:0 0 10px}
+.rmseg{margin:6px 0 12px}
+.rmf{display:flex;flex-direction:column;gap:5px;margin:0 0 10px;font-size:13px;color:var(--muted)}
+.rmf input{width:100%;box-sizing:border-box;font:16px var(--ui);color:var(--fg);background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:11px 12px;outline:none;text-align:left}
+.rmf input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+.rmacts{gap:8px;margin-top:6px}.rmacts .cta{flex:1}
+.cu-empty.rmneed .row{gap:8px;flex-wrap:wrap}
+.rmlink{background:none;border:0;padding:2px 0 10px;color:var(--accent);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}

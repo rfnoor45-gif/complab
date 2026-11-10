@@ -1,0 +1,22 @@
+// node --experimental-strip-types quiz.test.mjs
+import { quizPassages, parseQuiz, validateQuiz, quizPrompt, cleanItem } from "./quiz.ts";
+let pass = 0, fail = 0; const t = (n, c) => { if (c) pass++; else { fail++; console.log("FAIL", n); } };
+const P = "المعالج هو الجزء المسؤول عن تنفيذ التعليمات داخل الحاسوب، ويتكون من وحدة الحساب والمنطق ووحدة السيطرة والمسجلات. تقوم وحدة الحساب والمنطق بإجراء العمليات الحسابية مثل الجمع والطرح والعمليات المنطقية مثل المقارنة، بينما تنظم وحدة السيطرة تدفق البيانات بين أجزاء الحاسوب المختلفة وتحدد توقيت كل عملية.";
+const mk = (text, pageStart = 10, pageEnd = 10) => ({ id: "x", text, pageStart, pageEnd, bookTitle: "ب", chapterTitle: null, chapterNumber: null, sectionTitle: null });
+t("clean passage kept", quizPassages([mk(P)], null).length === 1);
+t("short dropped", quizPassages([mk("نص قصير")], null).length === 0);
+t("latin dropped", quizPassages([mk("CPU ".repeat(100))], null).length === 0);
+t("page range filter", quizPassages([mk(P, 10, 10), mk(P, 30, 31)], [9, 12]).length === 1);
+t("range needs page", quizPassages([mk(P, null, null)], [1, 5]).length === 0);
+const good = { stem: "ما الوحدة التي تجري العمليات الحسابية في المعالج؟", options: ["وحدة الحساب والمنطق", "وحدة السيطرة", "المسجلات", "الذاكرة الرئيسية"], answer: 0, explanation: "لأنها تجري الجمع والطرح.", quote: "تقوم وحدة الحساب والمنطق بإجراء العمليات الحسابية مثل الجمع والطرح" };
+t("good accepted", validateQuiz(good, P) === null);
+t("parse with prose around", JSON.stringify(parseQuiz("إليك: " + JSON.stringify(good) + " انتهى")) === JSON.stringify(good));
+t("parse garbage", parseQuiz("لا يوجد") === null);
+t("format", validateQuiz({ ...good, options: ["a", "b"] }, P) === "format");
+t("dup options", validateQuiz({ ...good, options: ["وحدة السيطرة", "وحدة السيطره", "x", "y"] }, P) === "options");
+t("invented quote", validateQuiz({ ...good, quote: "يحتوي المعالج على بطاقة شبكة لاسلكية سريعة جدا" }, P) === "quote");
+t("unsupported answer", validateQuiz({ ...good, options: ["بطاقة الصوت الخارجية", "وحدة السيطرة", "المسجلات", "الذاكرة"], answer: 0 }, P) === "unsupported");
+t("stem too short", validateQuiz({ ...good, stem: "ما؟" }, P) === "stem");
+t("prompt carries passage only", quizPrompt(P).user.includes(P) && /فقط/.test(quizPrompt(P).system));
+t("clean trims", cleanItem({ ...good, stem: "  " + good.stem + " " }).stem === good.stem);
+console.log(`quiz: ${pass} passed, ${fail} failed`); if (fail) process.exit(1);

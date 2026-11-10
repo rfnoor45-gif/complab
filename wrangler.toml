@@ -1,0 +1,6 @@
+# Cloudflare Pages (Git integration or `npx wrangler pages deploy`)
+#   Build command:          npm run build        (python3 + node; no packages are needed for the build itself)
+#   Build output directory: dist
+name = "complab"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"

@@ -1,0 +1,51 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--surface:rgba(13,25,45,.82);--surface2:rgba(24,42,72,.85);--warn-soft:rgba(251,191,36,.12);--bad:#fb7185;--read:'Noto Naskh Arabic',system-ui,serif;--line:rgba(76,201,255,.2);--fg:#e6f1ff;--accent:#22d3ee;--accent-fg:#001018;--accent-soft:rgba(34,211,238,.14);--muted:#8197b5;color-scheme:dark}
+body{margin:0;padding:12px 12px 40px;background:#050a14;background-image:radial-gradient(700px 400px at 90% -10%,rgba(34,211,238,.12),transparent 60%),linear-gradient(rgba(76,201,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(76,201,255,.045) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;color:var(--fg);font-family:system-ui,sans-serif;line-height:1.6}
+body .l3d-stage{background:radial-gradient(circle at 50% 40%,rgba(34,211,238,.1),rgba(5,10,20,.95) 70%);border-color:rgba(76,201,255,.38);border-radius:20px}
+</style></head><body><div id="root"></div>
+<!-- The page scrolls normally: nothing here is position:fixed or sticky. The 3D stage is an ordinary block in the flow. -->
+<script src="three.min.js"></script><script src="three-addons.min.js"></script>
+<script src="glbjs/glb_index.js"></script>
+<script src="partmodels.js"></script><script src="engine_gl.js"></script><script src="teardown.js"></script><script src="sims.js"></script><script src="scenesim.js"></script><script src="models.js"></script><script src="lab3d.js"></script><script src="chatui.js"></script>
+<script>
+const st=document.createElement('style');st.textContent=Learn3D.css;document.head.appendChild(st);
+// GLB data lives in assets/3d/glbjs/glb_<name>.js (base64) and is loaded only when a model is first needed.
+Learn3D.glbLoader=function(n){return new Promise(function(res,rej){var s=document.createElement('script');s.src='glbjs/glb_'+n+'.js';
+  s.onload=function(){var b64=Learn3D.GLBDATA&&Learn3D.GLBDATA[n];if(!b64)return rej(new Error('GLB data missing: '+n));var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);res(u.buffer)};
+  s.onerror=function(){rej(new Error('GLB script not found: '+n))};document.head.appendChild(s)})};
+// Flutter answers a tutor question by calling tutorReply(requestId, text, errorOrNull)
+const pending = {};
+window.tutorPartial = function (rid, text) { const p = pending[rid]; if (p && p.onText) { try { p.onText(text); } catch (e) {} } };
+window.tutorReply = function (rid, text, err) { const p = pending[rid]; if (!p) return; delete pending[rid]; err ? p.rej(new Error(err)) : p.res(text); };
+// The lab's assistant is the Technical Lab Assistant (mode "lab"): general technical knowledge, independent from the books. Same compact context as the web preview.
+function compactCtx(ctx) {
+  const sel = ctx.selected, fl = sel && sel.workingFlow;
+  return { selected: sel ? { ar: sel.ar, en: sel.en, workingFlow: fl ? fl.steps : [], facts: (sel.verifiedFacts || []).map(f => f.text) } : null,
+    level: { title: ctx.level && ctx.level.title, path: ctx.level && ctx.level.path },
+    simulation: ctx.simulation && ctx.simulation.label ? { label: ctx.simulation.label, detail: ctx.simulation.detail, steps: ctx.simulation.steps, ok: ctx.simulation.ok, code: ctx.simulation.code } : null, net: ctx.net, domain: ctx.domain,
+    simulations: (ctx.availableSimulations || []).map(x => x.title), studentLevel: ctx.studentLevel };
+}
+// Chat history store (Supabase through Flutter): Dart answers by calling storeReply(requestId, jsonString, errorOrNull)
+const storePending = {};
+window.storeReply = function (rid, json, err) { const p = storePending[rid]; if (!p) return; delete storePending[rid]; err ? p.rej(new Error(err)) : p.res(json ? JSON.parse(json) : null); };
+function storeCall(op, args) { return new Promise((res, rej) => { if (!window.Store) return rej(new Error('no bridge')); const rid = String(Date.now()) + Math.random(); storePending[rid] = { res, rej }; window.Store.postMessage(JSON.stringify({ rid, op, args })); }); }
+function askTutor(ctx, question, api, hist, onText, extra) {
+  return new Promise((res, rej) => {
+    if (!window.Tutor) return rej(new Error('no bridge'));
+    const rid = String(Date.now()) + Math.random(); pending[rid] = { res, rej, onText };
+    const turns = []; (hist || []).filter(h => h && h.q && h.a).slice(-4).forEach(h => { turns.push({ role: 'user', content: h.q }); turns.push({ role: 'assistant', content: h.a }); });
+    const tt = (extra && extra.turns && extra.turns.length) ? extra.turns.slice(-8) : turns;
+    window.Tutor.postMessage(JSON.stringify({ rid, question, context: compactCtx(ctx), history: tt, conversation_id: extra && extra.convId || null }));
+  });
+}
+// Called by Flutter after the page loads: startLab(dataJsonString, modelId, withTutor, bookTitle)
+window.startLab = function (json, id, withTutor, bookTitle, startLevel) {
+  const d = JSON.parse(json); const m = d.models.find(x => x.id === id);
+  Learn3D.mount(document.getElementById('root'), m, { tutor: withTutor ? askTutor : undefined, tutorLabel: 'مساعد المختبر التقني', tutorBasis: 'معرفة تقنية عامة', lesson: { book: bookTitle || '' }, chat: { store: withTutor ? Learn3D.Chat.remoteStore(storeCall) : Learn3D.Chat.localStore('guest'), userKey: window.__uid || 'guest', studentName: function () { return window.__studentName || ''; }, studentInfo: function () { return window.__studentInfo || null; } }, theme: { accent: '#22d3ee' }, startLevel: startLevel || undefined,
+    catalog: d.catalog || [], thumbUrl: function (it) { return 'thumbs/' + it.thumb + '.jpg'; },
+    onPickItem: function (it) { if (d.models.some(x => x.id === it.model)) { window.startLab(json, it.model, withTutor, bookTitle, it.level); window.scrollTo(0, 0); } },
+    onOpenModel: function (mid) { if (d.models.some(x => x.id === mid)) window.startLab(json, mid, withTutor, bookTitle); } });
+};
+</script></body></html>

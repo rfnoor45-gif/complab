@@ -1,0 +1,16 @@
+{
+  "name": "complab",
+  "private": true,
+  "description": "مختبر الحاسوب CompLab — Arabic learning app for Iraqi vocational computer textbooks (PWA + Flutter + Supabase)",
+  "scripts": {
+    "build": "bash scripts/build_web.sh",
+    "test": "bash scripts/test_all.sh",
+    "test:unit": "bash scripts/test_all.sh unit",
+    "test:db": "bash scripts/test_all.sh db",
+    "test:web": "bash scripts/test_all.sh web"
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

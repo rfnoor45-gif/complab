@@ -1,0 +1,8 @@
+# Supabase CLI settings for «مختبر الحاسوب». Only what the deployment needs; everything else keeps the CLI defaults.
+# project_id is the local name of this folder for the CLI (NOT the hosted project ref; that one is given to `supabase link`).
+project_id = "complab"
+
+[functions.study-assistant]
+# The platform's built-in JWT check only understands the legacy keys. The function verifies the signed-in student itself on
+# every request (Authorization: Bearer <user access token> -> supabase.auth.getUser), so the platform check is turned off.
+verify_jwt = false

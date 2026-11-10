@@ -1,0 +1,42 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--surface:rgba(13,25,45,.82);--surface2:rgba(24,42,72,.85);--panel:#0e1b2e;--panel2:#0b1626;--bg2:#0a1424;--warn-soft:rgba(251,191,36,.12);--bad:#fb7185;--read:'Noto Naskh Arabic',system-ui,serif;--line:#1f3350;--fg:#e6f1ff;--accent:#22d3ee;--accent-fg:#001018;--accent-soft:rgba(34,211,238,.14);--muted:#8197b5;color-scheme:dark}
+body{margin:0;padding:12px 12px 40px;background:#050a14;background-image:radial-gradient(700px 400px at 90% -10%,rgba(34,211,238,.12),transparent 60%),linear-gradient(rgba(76,201,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(76,201,255,.045) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;color:var(--fg);font-family:system-ui,sans-serif;line-height:1.6}
+</style></head><body><div id="root"></div>
+<script src="../3d/chatui.js"></script><script src="logicsim.js"></script><script src="logicex.js"></script><script src="logiclab.js"></script><script src="gatex.js"></script>
+<script>
+const st=document.createElement('style');st.textContent=Learn3D.css;document.head.appendChild(st);
+// Same Tutor/Store bridge protocol as the network lab viewer (Dart: LabBridge).
+const pending = {};
+window.tutorPartial = function (rid, text) { const p = pending[rid]; if (p && p.onText) { try { p.onText(text); } catch (e) {} } };
+window.tutorReply = function (rid, text, err) { const p = pending[rid]; if (!p) return; delete pending[rid]; err ? p.rej(new Error(err)) : p.res(text); };
+function compactCtx(ctx) {
+  const sel = ctx.selected, fl = sel && sel.workingFlow;
+  return { domain: 'logic', selected: sel ? { ar: sel.ar, en: sel.en, workingFlow: Array.isArray(fl) ? fl : (fl ? fl.steps : []), facts: (sel.verifiedFacts || []).map(f => f.text) } : null,
+    level: { title: ctx.level && ctx.level.title, path: ctx.level && ctx.level.path }, simulation: null, simulations: [], net: ctx.net, studentLevel: ctx.studentLevel };
+}
+const storePending = {};
+window.storeReply = function (rid, json, err) { const p = storePending[rid]; if (!p) return; delete storePending[rid]; err ? p.rej(new Error(err)) : p.res(json ? JSON.parse(json) : null); };
+function storeCall(op, args) { return new Promise((res, rej) => { if (!window.Store) return rej(new Error('no bridge')); const rid = String(Date.now()) + Math.random(); storePending[rid] = { res, rej }; window.Store.postMessage(JSON.stringify({ rid, op, args })); }); }
+function askTutor(ctx, question, api, hist, onText, extra) {
+  return new Promise((res, rej) => {
+    if (!window.Tutor) return rej(new Error('no bridge'));
+    const rid = String(Date.now()) + Math.random(); pending[rid] = { res, rej, onText };
+    const turns = []; (hist || []).filter(h => h && h.q && h.a).slice(-4).forEach(h => { turns.push({ role: 'user', content: h.q }); turns.push({ role: 'assistant', content: h.a }); });
+    const tt = (extra && extra.turns && extra.turns.length) ? extra.turns.slice(-8) : turns;
+    window.Tutor.postMessage(JSON.stringify({ rid, question, context: compactCtx(ctx), history: tt, conversation_id: extra && extra.convId || null }));
+  });
+}
+// Called by Flutter after the page loads: startLogicLab(moduleJson, withTutor) — moduleJson is the `logic_gates` record from modules.json (gate claims with book page numbers)
+window.startLogicLab = function (moduleJson, withTutor) {
+  var gi = {}; try { gi = LogicLab.gateInfoFrom(typeof moduleJson === 'string' ? JSON.parse(moduleJson) : moduleJson); } catch (e) {}
+  window.__logiclab = LogicLab.mount(document.getElementById('root'), { gateInfo: gi, tutor: withTutor ? askTutor : undefined,
+    chat: { store: withTutor ? Learn3D.Chat.remoteStore(storeCall) : Learn3D.Chat.localStore('guest'), userKey: window.__uid || 'guest', studentName: function () { return window.__studentName || ''; } } });
+};
+// Gates lab (one gate at a time): startGateExplorer(moduleJson) — the same `logic_gates` record; book claims with page numbers.
+window.startGateExplorer = function (moduleJson) {
+  var gi = {}; try { gi = LogicLab.gateInfoFrom(typeof moduleJson === 'string' ? JSON.parse(moduleJson) : moduleJson); } catch (e) {}
+  window.__gatex = GateX.mount(document.getElementById('root'), { claims: gi });
+};
+</script></body></html>

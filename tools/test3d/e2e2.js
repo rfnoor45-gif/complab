@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+(async()=>{
+ const b=await chromium.launch(); const p=await (await b.newContext({viewport:{width:400,height:850}})).newPage(); const errs=[];
+ p.on('pageerror',e=>errs.push(String(e)));
+ await p.goto('http://127.0.0.1:8765/work/t3d/app.html'); await p.waitForTimeout(500);
+ const ok=(k,v)=>console.log(v?'PASS':'FAIL',k);
+ const info=await p.evaluate(()=>{const s=C.subjects.find(x=>x.slug==='microprocessors-g3');const ls=C.lessons.filter(l=>l.subjectId===s.id&&L3(l).length);return {subj:s.id,mapped:ls.length,titles:ls.slice(0,3).map(l=>l.title+' '+l.pages)}});
+ console.log(JSON.stringify(info)); ok('lessons of book 1 map to the CPU lab',info.mapped>0);
+ await p.evaluate(s=>go({v:'subject',id:s}),info.subj);
+ ok('subject page lists CPU lab',await p.locator('.nav:has-text("مختبر المعالج الدقيق")').count()===1);
+ await p.click('.nav:has-text("مختبر المعالج الدقيق")'); await p.waitForTimeout(400);
+ ok('lab mounted, tabs + tutor present',await p.evaluate(()=>!!live&&document.querySelectorAll('#l3d-tabs button').length===3&&!!document.querySelector('.l3d-ai')));
+ await p.evaluate(()=>{live.openLevel('cpu')}); await p.evaluate(()=>{live.openLevel('alu')});
+ ok('drilled to ALU level',await p.evaluate(()=>live.state.path.join('>')==='cpu_computer>cpu_micro>cpu_alu'));
+ await p.evaluate(()=>live.runSimulation('alu',{op:'add',a:4,b:3})); await p.evaluate(()=>{live.simulationStep();live.simulationStep();live.simulationStep()});
+ ok('alu sim reached A=7',await p.evaluate(()=>live.context().simulation.registers.A===7));
+ await p.fill('#l3d-q','ما هذا الجزء؟'); await p.click('#l3d-send'); await p.waitForTimeout(500);
+ const msg=await p.locator('.l3d-msg.ai').last().textContent(); ok('tutor fails gracefully without Claude runtime: "'+msg+'"',msg.length>5&&!/undefined|ReferenceError/.test(msg));
+ await p.click('header.bar .icon'); ok('leaving the lab disposes the viewer',await p.evaluate(()=>live===null));
+ ok('no page errors',errs.length===0); if(errs.length)console.log(errs); await b.close();})();

@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{--surface:#fff;--surface2:#eee;--line:#bbb;--fg:#111;--accent:#b36b00;--accent-soft:#fde8c8;--muted:#556;--warn-soft:#fbefcf}body{font-family:sans-serif;margin:12px;direction:rtl;max-width:560px}</style>
+<div id="root"></div>
+<script src="../../project/mobile/assets/3d/engine3d.js"></script><script src="../../project/mobile/assets/3d/teardown.js"></script><script src="../../project/mobile/assets/3d/sims.js"></script><script src="../../project/mobile/assets/3d/models.js"></script><script src="../../project/mobile/assets/3d/lab3d.js"></script>
+<script>
+const st=document.createElement('style');st.textContent=Learn3D.css;document.head.appendChild(st);
+const q=new URLSearchParams(location.search);
+fetch('../../project/mobile/assets/content/models3d.json').then(r=>r.json()).then(d=>{
+ const m=d.models.find(x=>x.id===(q.get('m')||'cpu_lab'));
+ window.calls=[];
+ window.lab=Learn3D.mount(document.getElementById('root'),m,{backend:'canvas',theme:{accent:'#b36b00',line:'rgba(90,110,120,.8)'},
+   tutor:async(ctx,question,api,hist,onText)=>{window.calls.push({ctx,question,prompt:Learn3D.tutorPrompt(ctx,question,hist)});
+     if(/أرني|شغّل/.test(question)){api.runSimulation(ctx.selected&&ctx.selected.id==='alu'?'alu':'cycle',{op:'add',a:4,b:3});}
+     return 'رد تجريبي';}});
+ window.ready=true});
+</script>

@@ -1,0 +1,26 @@
+/* v14 item 2: the assistant in full screen — open/close on its own, bigger/smaller window, bigger/smaller text, readable sizes, remembered */
+const {open}=require('./tlib');let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const {b,p,logs}=await open('system_unit');await p.waitForTimeout(1500);
+ await p.click('#l3d-fs');await p.waitForTimeout(700);
+ ok(await p.evaluate(()=>live.isFullscreen()),'full screen on');
+ ok(await p.$eval('#l3d-fs-ai',e=>!e.disabled),'«اسأل المساعد الذكي» works even before a part is selected');
+ await p.click('#l3d-fs-ai');await p.waitForSelector('#l3d-aipanel:not([hidden])');
+ const m=()=>p.evaluate(()=>{const a=document.querySelector('#l3d-aipanel'),st=document.querySelector('#l3d-stage');const cu=a.querySelector('.cu');return {h:Math.round(a.getBoundingClientRect().height),fs:parseFloat(getComputedStyle(cu).fontSize),stage:Math.round(st.getBoundingClientRect().height),size:+a.dataset.size,font:+a.dataset.font,vh:innerHeight}});
+ const a0=await m();ok(a0.fs>=16,'default text in full screen is large enough ('+a0.fs+'px)');
+ ok(a0.h>=a0.vh*0.4,'default chat window takes a readable share of the screen ('+a0.h+' of '+a0.vh+')');
+ ok(a0.stage>=120,'the model stays visible above the chat ('+a0.stage+'px)');
+ await p.click('[data-aisz="1"]');await p.waitForTimeout(250);const a1=await m();ok(a1.h>a0.h+40&&a1.size===a0.size+1,'«تكبير» enlarges the chat window ('+a0.h+' → '+a1.h+')');
+ ok(await p.$eval('[data-aisz="1"]',e=>e.disabled)&&a1.h>=a1.vh-170,'the largest size fills the screen above the dock → «تكبير» disabled ('+a1.h+')');
+ await p.click('[data-aisz="-1"]');await p.click('[data-aisz="-1"]');await p.click('[data-aisz="-1"]');await p.waitForTimeout(250);const a3=await m();ok(a3.h<a0.h&&await p.$eval('[data-aisz="-1"]',e=>e.disabled),'«تصغير» down to the smallest size ('+a3.h+')');
+ await p.click('[data-aifs="1"]');await p.waitForTimeout(150);const f1=await m();ok(f1.fs>a0.fs,'«أ+» enlarges the text ('+a0.fs+' → '+f1.fs+')');
+ await p.click('[data-aifs="-1"]');await p.click('[data-aifs="-1"]');await p.waitForTimeout(150);const f2=await m();ok(f2.fs<a0.fs,'«أ−» makes it smaller ('+f2.fs+')');
+ const ta=await p.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#l3d-aipanel textarea')).fontSize));ok(ta>=16,'the input box never goes below 16px (no zoom on phones): '+ta);
+ await p.click('[data-aiclose]');await p.waitForTimeout(200);ok(await p.evaluate(()=>document.querySelector('#l3d-aipanel').hidden&&live.isFullscreen()),'«✕» closes only the assistant; full screen stays');
+ ok(/إظهار المساعد/.test(await p.$eval('#l3d-fs-ai',e=>e.getAttribute('aria-label'))),'the dock icon is «إظهار المساعد الذكي» again');
+ await p.click('#l3d-fs-ai');await p.waitForTimeout(300);const a4=await m();ok(a4.size===a3.size&&a4.font===f2.font,'reopening keeps the chosen window and text size');
+ ok(/إخفاء المساعد/.test(await p.$eval('#l3d-fs-ai',e=>e.getAttribute('aria-label'))),'while open, the dock icon hides it');
+ await p.click('#l3d-fs-ai');await p.waitForTimeout(200);ok(await p.evaluate(()=>document.querySelector('#l3d-aipanel').hidden),'dock button closes the assistant');
+ await p.click('#l3d-fs');await p.waitForTimeout(500);await p.click('#l3d-aibtn');await p.waitForTimeout(300);const n0=await m();ok(n0.size===1&&n0.fs>=15,'normal (non-full-screen) mode has its own size, readable text ('+n0.fs+'px)');
+ await p.reload();await p.waitForTimeout(1500);await p.evaluate(()=>{enterApp();go({v:'m3d',id:'system_unit'})});await p.waitForTimeout(2500);await p.evaluate(()=>live.setFullscreen(true));await p.waitForTimeout(400);await p.click('#l3d-fs-ai');await p.waitForTimeout(300);
+ const r=await m();ok(r.size===a3.size&&r.font===f2.font,'sizes are remembered after a reload');
+ console.log(logs.filter(l=>!/Failed to load resource/.test(l)).join('\n')||'no console errors');console.log(fails?'FAILED '+fails:'ALL PASS');await b.close();process.exit(fails?1:0)})();
