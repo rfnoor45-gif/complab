@@ -58,6 +58,13 @@ if re.search(r'sb_secret_|service_role', re.sub(r'/\*.*?\*/', '', cfg, flags=re.
 open(OUT + 'config.js', 'w', encoding='utf-8').write(cfg)
 shutil.copy(H + 'pwa_assets/DEPLOY.md', OUT + 'DEPLOY.md')
 
+# ---- Android Digital Asset Links ----
+os.makedirs(OUT + '.well-known', exist_ok=True)
+shutil.copy(
+    H + 'pwa_assets/.well-known/assetlinks.json',
+    OUT + '.well-known/assetlinks.json'
+)
+
 # ---- 4) manifest ----
 manifest = {
     "id": "/?app=" + APP_ID,
