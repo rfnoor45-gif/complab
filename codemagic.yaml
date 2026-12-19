@@ -5,9 +5,10 @@ workflows:
     environment:
       flutter: stable
     scripts:
-      - name: Prepare Android
+           - name: Prepare Android
         script: |
           cd mobile
+          touch .env
           if [ ! -d android ]; then
             flutter create . --platforms=android
           fi
