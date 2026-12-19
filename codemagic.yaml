@@ -1,11 +1,13 @@
 workflows:
   android-apk:
-    name: CompLab Android
+    name: ComPlab Android
     instance_type: mac_mini_m2
+
     environment:
       flutter: stable
+
     scripts:
-           - name: Prepare Android
+      - name: Prepare Android
         script: |
           cd mobile
           touch .env
@@ -13,9 +15,11 @@ workflows:
             flutter create . --platforms=android
           fi
           flutter pub get
+
       - name: Build APK
         script: |
           cd mobile
           flutter build apk --debug
+
     artifacts:
       - mobile/build/app/outputs/flutter-apk/*.apk
