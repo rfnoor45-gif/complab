@@ -1,7 +1,7 @@
 workflows:
   android-apk:
     name: CompLab Android
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     environment:
       flutter: stable
     scripts:
